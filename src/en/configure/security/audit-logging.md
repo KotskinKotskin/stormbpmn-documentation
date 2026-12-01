@@ -65,7 +65,71 @@ Before writing the values of sensitive fields in the body and query parameters, 
 
 ### Original User IP {#оригинальныи-ip-пользователя}
 
-The IP is taken from the `X-Real-IP` header, or from `X-Forwarded-For` if that header is absent. To ensure the log contains the actual client address rather than the container address, the upstream proxy/load balancer must forward one of these headers.
+The user IP is recorded by the `syslog` channel (field `subjectIP`) and the `database` channel
+(column `subject_ip`); the `console` channel does not record it.
+
+The address in the log is set by nginx inside the StormBPMN image. By default it is the address
+the connection came from. If your reverse proxy or load balancer sits in front of the container,
+that is the proxy address, and every user in the log gets the same IP. The `X-Real-IP` and
+`X-Forwarded-For` headers sent by your proxy do not change this on their own: they are not
+trusted by default, otherwise any client could put someone else's address into the log.
+
+To log the user address, list your proxies in the `TRUSTED_PROXIES` variable (image 9.30.275
+and later):
+
+| Variable            | Description                                                                                          | Example value                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **TRUSTED_PROXIES** | Comma-separated IP addresses or subnets of your proxies. Behind them nginx takes the client address from `X-Forwarded-For` | `172.18.0.10` / `172.18.0.10,10.20.0.5` |
+
+The variable is read by the container running nginx: roles `FULLSTACK` (default) and `FRONT`.
+Without it everything works as before.
+
+**Which addresses to list.** nginx reads `X-Forwarded-For` from right to left and skips listed
+addresses; the first address not on the list goes into the log. So list every hop between the
+user and the container that appends `X-Forwarded-For`:
+
+-   a proxy in the Docker network — the address of its container (the one every user has in the
+    log now);
+-   external load balancers and network devices (F5, HAProxy, ingress-nginx) — their addresses,
+    if they send `X-Forwarded-For`.
+
+If a hop does not send `X-Forwarded-For` (proxies TCP, does SNAT), the log shows the address of
+that hop: a more precise address cannot be known until it starts sending the header.
+
+Example: users → network device `10.20.0.5` (sends `X-Forwarded-For`) → proxy in the Docker
+network `172.18.0.10` → StormBPMN:
+
+```bash
+TRUSTED_PROXIES=172.18.0.10,10.20.0.5
+```
+
+With `172.18.0.10` alone the log shows the device address `10.20.0.5`.
+
+::: warning Trust only your own proxies
+-   nginx takes a listed address at its word. Do not add addresses or subnets users connect to
+    the container from: they would be able to put any address into the log.
+-   List the exact proxy address rather than the whole Docker network. If a subnet is trusted and
+    the container port is published (`-p 8081:8081`), connections to it may arrive from the
+    Docker network gateway address — from the host itself or over IPv6. Such a client could also
+    put any address into the log.
+-   `0.0.0.0/0` and `::/0` are rejected.
+:::
+
+**Check.** On start the container log shows
+`TRUSTED_PROXIES: адрес клиента берётся из X-Forwarded-For за прокси …` ("client address is taken
+from X-Forwarded-For behind proxies …"), and the first field of the nginx access log is the user
+address.
+
+**An invalid value** stops the container with the reason in the log, for example
+`TRUSTED_PROXIES: «proxy.local» — не IP-адрес и не подсеть` ("not an IP address or subnet"). Only
+IP addresses and subnets are accepted: no host names, and IPv4 in plain form rather than
+`::ffff:…`. If you replace `nginx.conf`, keep the line `include /tmp/nginx/conf.d/*.conf;` in it —
+see [Replacing the internal nginx configuration](../../recipes/Replace_nginx_config.md).
+
+::: tip Request limits per user
+With `TRUSTED_PROXIES` the built-in nginx request rate limits apply to each user rather than to
+all users behind the proxy together.
+:::
 
 ---
 

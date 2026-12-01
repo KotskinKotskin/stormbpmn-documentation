@@ -144,6 +144,13 @@ Pay attention to the body size, header size, and **WebSocket proxy** for `/ws`.
 
 The configuration above is illustrative and may require refinement in a specific infrastructure by those who understand how that specific infrastructure is structured.
 
+::: tip User address in the audit log
+The load balancer passes the user address in `X-Forwarded-For`, but nginx inside the StormBPMN
+image trusts this header only if the load balancer address is listed in the `TRUSTED_PROXIES`
+variable. Otherwise every user in the audit log gets the load balancer address. See
+[Original User IP](../../configure/security/audit-logging.md#оригинальныи-ip-пользователя).
+:::
+
 ::: tip Additional Information
 A detailed guide to configuring SSL in Nginx: [Securing HTTP Traffic to Upstream Servers](https://docs.nginx.com/nginx/admin-guide/security-controls/securing-http-traffic-upstream/).
 :::
