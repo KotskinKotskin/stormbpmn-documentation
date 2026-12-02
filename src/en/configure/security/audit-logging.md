@@ -65,31 +65,27 @@ Before writing the values of sensitive fields in the body and query parameters, 
 
 ### Original User IP {#оригинальныи-ip-пользователя}
 
-The user IP is recorded by the `syslog` channel (field `subjectIP`) and the `database` channel
-(column `subject_ip`); the `console` channel does not record it.
-
 The address in the log is set by nginx inside the StormBPMN image. By default it is the address
 the connection came from. If your reverse proxy or load balancer sits in front of the container,
 that is the proxy address, and every user in the log gets the same IP. The `X-Real-IP` and
-`X-Forwarded-For` headers sent by your proxy do not change this on their own: they are not
-trusted by default, otherwise any client could put someone else's address into the log.
+`X-Forwarded-For` headers from your proxy do not affect this: nginx in the image does not trust
+them, otherwise any client could put someone else's address into the log.
 
-To log the user address, list your proxies in the `TRUSTED_PROXIES` variable (image 9.30.275
-and later):
+To log the user address, list your proxies in the `TRUSTED_PROXIES` variable
+(v9.30.275+):
 
 | Variable            | Description                                                                                          | Example value                         |
 | ------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | **TRUSTED_PROXIES** | Comma-separated IP addresses or subnets of your proxies. Behind them nginx takes the client address from `X-Forwarded-For` | `172.18.0.10` / `172.18.0.10,10.20.0.5` |
 
 The variable is read by the container running nginx: roles `FULLSTACK` (default) and `FRONT`.
-Without it everything works as before.
+Without it the log gets the address the connection came from.
 
 **Which addresses to list.** nginx reads `X-Forwarded-For` from right to left and skips listed
 addresses; the first address not on the list goes into the log. So list every hop between the
 user and the container that appends `X-Forwarded-For`:
 
--   a proxy in the Docker network — the address of its container (the one every user has in the
-    log now);
+-   a proxy in the Docker network — the address of its container in that network;
 -   external load balancers and network devices (F5, HAProxy, ingress-nginx) — their addresses,
     if they send `X-Forwarded-For`.
 
