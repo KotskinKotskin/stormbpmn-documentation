@@ -19,6 +19,8 @@ events {
 
 http {
    include       mime.types;
+   # Trusted proxies from TRUSTED_PROXIES: the file is created when the container starts
+   include /tmp/nginx/conf.d/*.conf;
    sendfile        on;
    keepalive_timeout  65;
    log_format combined_xff '$remote_addr - $remote_user [$time_local] '
@@ -159,3 +161,7 @@ docker run \
 -   **Do not remove the proxying** `/api/` and `/public-api/` to `localhost:8082`
 -   **Keep all security headers** (Strict-Transport-Security, X-Content-Type-Options)
 -   **Verify the correctness of the paths** to the frontend static files
+-   **Keep `include /tmp/nginx/conf.d/*.conf;`** in the `http` block: it loads the trusted proxies
+    from the `TRUSTED_PROXIES` variable ([user address in the audit log](../configure/security/audit-logging.md#оригинальныи-ip-пользователя)).
+    Without this line a container with `TRUSTED_PROXIES` does not start; without the variable the
+    line has no effect

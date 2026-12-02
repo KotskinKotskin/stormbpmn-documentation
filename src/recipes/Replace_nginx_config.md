@@ -16,6 +16,8 @@ events {
 
 http {
    include       mime.types;
+   # Доверенные прокси из TRUSTED_PROXIES: файл создаётся при старте контейнера
+   include /tmp/nginx/conf.d/*.conf;
    sendfile        on;
    keepalive_timeout  65;
    log_format combined_xff '$remote_addr - $remote_user [$time_local] '
@@ -156,3 +158,7 @@ docker run \
 -   **Не удаляйте проксирование** `/api/` и `/public-api/` на `localhost:8082`
 -   **Сохраните все заголовки безопасности** (Strict-Transport-Security, X-Content-Type-Options)
 -   **Убедитесь в правильности путей** к статическим файлам фронтенда
+-   **Сохраните `include /tmp/nginx/conf.d/*.conf;`** в блоке `http`: через него подключаются
+    доверенные прокси из переменной `TRUSTED_PROXIES` ([адрес пользователя в аудите](../configure/security/audit-logging.md#оригинальныи-ip-пользователя)).
+    Без этой строки контейнер с `TRUSTED_PROXIES` не стартует; без переменной строка ни на что не
+    влияет

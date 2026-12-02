@@ -6,7 +6,7 @@ dir:
   collapsible: true
 index: true
 order: 3
-source_hash: 7172596dc2f35386
+source_hash: f9560c3b62627840
 ---
 
 [[toc]]
@@ -61,6 +61,7 @@ Environment variables are configured **before starting the container** and defin
 | **AUDIT_CHANNEL**          | Audit log channel                                | `syslog`                                   | Security |
 | **SYSLOG_SERVERS**         | List of syslog servers                           | `localhost:514,192.168.78.53:601`          | Security |
 | **SYSLOG_SOURCE**          | Application name in logs                      | `stormbpmn`                                | Security |
+| **TRUSTED_PROXIES**        | Comma-separated IPs or subnets of your proxies: the user address in the audit log is taken from `X-Forwarded-For` behind them ([details](security/audit-logging.md#оригинальныи-ip-пользователя)) | `172.18.0.10`                               | Security |
 | **SMARTCAPTCHA_SECRET**    | Yandex SmartCaptcha secret key, required only when captcha is enabled | `ysc1_...` (obtain in the Yandex SmartCaptcha dashboard) | Optional |
 
 ::: tip Captcha is disabled by default in Enterprise
