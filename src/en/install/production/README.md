@@ -71,6 +71,21 @@ Pass the ENV variable CONTAINER_ROLE (possible values: FRONT, BACK, FULLSTACK).
 In the on-prem version, the "What's New" feed is baked into the image at build time. It displays static content without links to the blog and with the build date; no access to the CMS is required.
 :::
 
+### Container security requirements {#требования-к-безопасности-контейнера}
+
+The Enterprise image is built `FROM scratch` and does not include a shell or standard utilities. It uses **tini** as the init process instead of supervisord.
+
+When deploying to Kubernetes or Docker, ensure the following security settings:
+
+-   **User ID**: The application runs as **uid 999**.
+-   **Group ID**: The process belongs to **group 0**.
+-   **Read-only root filesystem**: Mount the container root filesystem as read-only.
+-   **Writable volumes**: Use `tmpfs` or `emptyDir` for any directories that require write access (e.g., temporary files, logs if not redirected to stdout).
+
+::: warning No shell access
+Because the image is minimal (`FROM scratch`), you cannot use `kubectl exec` or `docker exec` to enter the container for debugging. Use logs and external monitoring tools for troubleshooting.
+:::
+
 ---
 
 ## Configuring the Load Balancer and SSL {#настроика-балансировщика-и-ssl}

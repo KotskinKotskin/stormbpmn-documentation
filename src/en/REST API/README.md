@@ -106,6 +106,8 @@ Example of a `429` response:
 Built-in architecture element types (except **Document** and **System**) are now classified as **Custom types**. This affects the format of API requests and data import rules.
 :::
 
+- **[Team change feed](./feed.md)** — retrieving the team's change history (who changed what), with filtering by type, period, and author.
+
 ---
 
 ## Best Practices {#лучшие-практики}

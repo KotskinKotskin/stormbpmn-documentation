@@ -45,6 +45,8 @@ Basic security settings are configured via ENV variables:
 | **STORM_DISABLE_ANON_SHARING** | Prohibit anonymous access to diagrams | `true`                          | `false`      |
 | **JWTSECRET**                  | Salt for password encryption             | Minimum 64 random characters   | -            |
 | **SESSION_EXPIRATION**         | Session lifetime, **in seconds** (no more than 7776000) | `86400`              | 7 days      |
+| **STORM_DISABLE_ENV_IN_UI**    | Hide ENV variables and application properties in the admin panel | `true`                          | `true`       |
+| **STORM_DISABLE_ENV_IN_UI** | Hide ENV variables and application properties in the admin panel | `true` | `true` |
 
 ::: warning Security Recommendations
 
@@ -68,6 +70,13 @@ If the password does not meet the requirements, the system will return an error:
 
 In an Enterprise installation, the requirements can be tightened: length and complexity, lockout after failed login attempts,
 password expiration, prohibition of repeating recent passwords — **[Password Policy](./password-policy.md)**.
+
+::: tip Default Behavior
+
+By default, environment variables and application properties are **hidden** in the admin interface (`/admin/properties`). This is the secure default for production environments.
+
+To explicitly show these values (e.g., for troubleshooting), set `STORM_DISABLE_ENV_IN_UI=false`.
+:::
 
 
 ---

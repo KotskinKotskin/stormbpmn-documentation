@@ -123,6 +123,10 @@ The response includes counters `created` / `updated` / `tombstoned` / `skipped` 
 Upload in large batches (200–300 is fine). For very large volumes, split into chunks of ≤500.
 :::
 
+::: warning Limit on block content size
+The serialized JSON of a single wiki block is limited in size (default: **1 MB**, configurable via `wiki.bulk.max-block-content-size`). If this limit is exceeded, the request is rejected with the error `WIKI_BLOCK_CONTENT_TOO_LARGE` (HTTP 400). When uploading large documents via the API, ensure that individual blocks do not exceed this limit.
+:::
+
 ### Full synchronization — `POST /prune` {#полная-синхронизация-—-post-prune}
 
 To remove documents from the database that have been deleted at the source, send the **complete list of current** `externalId` for this source at the end of the run. Anything not included in this list will be removed (tombstone).
