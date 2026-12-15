@@ -96,6 +96,20 @@ If no seats are available upon first login, the account is created in the “Pen
 
 For the user management process, this means: **revoking access for terminated employees must be completed** — only freeing a seat allows onboarding a new employee without expanding the license.
 
+### Filtering Users by Status {#фильтрация-пользователей-по-статусу}
+
+In the user management panel, a filter is available to narrow the list by account status:
+
+| Filter Value | Description |
+| --- | --- |
+| Active | Accounts that are enabled and have an occupied license seat |
+| Disabled | Accounts disabled by the system administrator |
+| Pending Activation | Accounts created upon first login but unable to work due to no available license seat |
+
+The filter works in conjunction with search and pagination: the search query is applied within the selected status, and pagination reflects the filtered result set. If no users match the selected status, the message "No users with the selected status" is displayed.
+
+The same filtering is available through the REST API. The endpoint `GET /api/v1/admin/users` accepts an optional query parameter **status** with values `ACTIVE`, `DISABLED`, or `PENDING_ACTIVATION`. If the parameter is omitted, all users are returned regardless of status.
+
 ## Terminating Access {#прекращение-доступа}
 
 Procedure for termination or transfer:

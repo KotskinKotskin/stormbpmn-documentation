@@ -165,6 +165,7 @@ Specify the **root** endpoint, **without** `/v1` and without `/chat/completions`
 | ProxyAPI — DeepSeek / OpenRouter   | `https://api.proxyapi.ru/openrouter`         |
 | ProxyAPI — Anthropic               | `https://api.proxyapi.ru/anthropic`          |
 | Self-hosted (OpenAI-compatible)   | `http://10.0.0.5:8000` (your service address)|
+| **Reasoning Effort** | string | — | Intensity of model reasoning (`low`, `high`, `xhigh`, `none`). Sent only when thinking is enabled. Default `low`. |
 
 ### Temperature {#температура}
 
@@ -182,6 +183,14 @@ Maximum length of the model's response.
 - **`ANTHROPIC`:** The parameter is required; if the field is empty, Storm substitutes `4096`.
 
 Increase the value if responses are cut off mid-word.
+
+::: tip Configuration Keys (continued)
+
+| Field                  | Configuration Key              |
+| --------------------- | --------------------------- |
+| Reasoning Effort      | `bpmnAiReasoningEffort`    |
+| Planner Thinking      | `bpmnAiPlannerThinking`    |
+:::
 
 ---
 

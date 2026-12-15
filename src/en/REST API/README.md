@@ -94,6 +94,15 @@ Example of a `429` response:
 }
 ```
 
+### Notation element errors {#ошибки-элементов-нотации}
+
+When working with the notation elements CRUD API (`/api/v1/graph/notations/{notation}/elements`), two additional conflict errors (HTTP `409`) are possible:
+
+| Code | When | What to do |
+| ---- | ---- | ---------- |
+| `409`, `NAME_TAKEN` | an element with the same name already exists in the notation | choose a unique name; the response `ref` field contains the conflicting record |
+| `409`, `IN_USE` | the element is referenced by active processes | the response contains a list of processes using the element; remove references before deleting |
+
 ---
 
 ## Reference sections {#разделы-справочника}
