@@ -1,7 +1,7 @@
 ---
 title: External Services
 order: 2
-source_hash: abf2a9502f3a0434
+source_hash: 6c1226bffc500201
 ---
 
 [[toc]]
@@ -227,6 +227,18 @@ docker run -d \
 | Variable          | Description             | Example value            |
 | ------------------- | -------------------- | -------------------------- |
 | **PLANTUML_SERVER** | PlantUML server URL | `http://192.168.0.5:8090/` |
+
+#### Additional protection (optional) {#дополнительная-защита-по-желанию}
+
+By default, PlantUML downloads files from links in the diagram code (`!include https://…`), and the requests go out from the network where it runs. To allow only the libraries you need, set these environment variables for the PlantUML container:
+
+| Variable                      | Description                                                                                                                  | Example value                                                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **PLANTUML_SECURITY_PROFILE** | Open only links from the list                                                                                                | `ALLOWLIST`                                                                                                                |
+| **PLANTUML_ALLOWLIST_URL**    | Allowed link prefixes separated by `;`. If you need a file from a corporate server, add its address                         | `https://raw.githubusercontent.com/plantuml-stdlib/;https://raw.githubusercontent.com/tupadr3/plantuml-icon-font-sprites/` |
+| **JAVA_TOOL_OPTIONS**         | Wait no longer than 10 seconds for a response from a link. Without it, if GitHub is unreachable from your network, a diagram with such a link can take up to 5 minutes to render | `-Dsun.net.client.defaultConnectTimeout=5000 -Dsun.net.client.defaultReadTimeout=10000`                                    |
+
+Built-in libraries (`!include <C4/C4_Container>` and others) work without links and without internet access. If a link is not in the list, PlantUML draws the error "Cannot open URL" instead of the diagram.
 
 ---
 
