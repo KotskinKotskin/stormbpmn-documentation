@@ -6,7 +6,7 @@ dir:
   collapsible: true
 index: true
 order: 7
-source_hash: db6f9488c8b167bd
+source_hash: a35f9e1d91a51530
 ---
 
 [[toc]]
@@ -76,11 +76,13 @@ The rate is counted per team: all integrations using the team's key share one li
 
 | Code | When | What to do |
 | ---- | ---- | ---------- |
-| `400`, `Missing Header: X-Api-Key` | the request has no `X-Api-Key` header | add the header |
-| `400`, `"details": "Invalid team API key"` | the key is wrong or has been replaced by a new one | take the current key from the team settings |
+| `401`, `"code": "API_KEY_MISSING"` | the request has no `X-Api-Key` header | add the header |
+| `401`, `"code": "API_KEY_INVALID"` | the key is wrong or has been replaced by a new one | take the current key from the team settings |
 | `403`, `"code": "PLAN_LIMIT"` | Personal plan or trial period, or the plan limit is exhausted (models, architecture elements) | switch to a suitable plan or free up space |
 | `404` | the model or record is not found in the key's team, or there is no access | check the identifier |
 | `429 Too Many Requests` | the request rate is exceeded | wait as many seconds as the `Retry-After` header says, then repeat |
+
+Earlier versions of Stormbpmn answered a missing or wrong key with status `400`. The codes of the read methods are listed in ["Reading diagrams and catalogs"](./data-export.md#ошибки).
 
 Example of a `429` response:
 
@@ -101,6 +103,7 @@ Example of a `429` response:
 - **[Architecture diagrams and elements](./diagrams.md)** — uploading diagrams, architecture elements, retrieving lists/by ID, descriptions, approvals.
 - **[Process metrics](./metrics.md)** — managing process metrics.
 - **[Org structure](./org-structure.md)** — org units, positions, employees, relationships.
+- **[Reading diagrams and catalogs](./data-export.md)** — diagram structure as JSON, roles, architecture elements, export for RAG and LLM.
 
 ::: warning Changing architecture element types
 Built-in architecture element types (except **Document** and **System**) are now classified as **Custom types**. This affects the format of API requests and data import rules.
