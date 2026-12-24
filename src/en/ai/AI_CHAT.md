@@ -431,3 +431,25 @@ Check: (1) the license includes the AI module (`enableAiFeatures`); (2) in the a
 ::: details Changed settings — not applied
 Model/prompt settings from the admin panel are applied **on the next chat request**; no restart is required.
 :::
+
+---
+
+## Team Instructions for the AI Assistant {#инструкции-мастера-шторма-для-команды}
+
+The team administrator can set rules that the Storm Master will follow in every response for that team, and attach published Knowledge Base pages as additional context.
+
+| Parameter | Location | Description | Limit |
+| --- | --- | --- | --- |
+| **Team Rules** | Team Settings → «Инструкции для Мастера Шторма» | Free-text rules (for example: «Name processes with a verb and object — "Approve the contract"»). The assistant takes them into account in every response. | 32 000 characters |
+| **Knowledge Base Pages** | Team Settings → «Инструкции для Мастера Шторма» | Published Knowledge Base pages attached to the team. The assistant sees only the published version of each page. | 20 pages |
+
+To configure:
+
+1. Open **Team Settings** → section **«Инструкции для Мастера Шторма»**.
+2. Enter the rules in the **«Правила команды»** field. The counter shows the current length against the limit.
+3. Click **«Добавить страницу»** and select published Knowledge Base pages. To remove a page, click **«Убрать страницу»** next to it.
+4. Save — the message **«Инструкции сохранены»** confirms the settings are applied.
+
+::: tip
+Team instructions are applied automatically in every chat response for the team. No restart or additional toggle is required.
+:::

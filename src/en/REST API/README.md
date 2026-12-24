@@ -94,6 +94,10 @@ Example of a `429` response:
 }
 ```
 
+::: tip Optimistic locking in POST /customfield-value/batch
+Each item in the batch request may include an optional **baseUpdatedOn** field. If the key is absent, no version check is performed. If the value is `null`, the server expects the field to have no version. If the value does not match the current version, the item returns a `CONFLICT` status with the actual value (when the caller has `READ_CUSTOMFIELD` permission) and any binding is rolled back. The `CustomfieldValueModel` response now includes an **updatedOn** field.
+:::
+
 ---
 
 ## Reference sections {#разделы-справочника}
@@ -105,6 +109,18 @@ Example of a `429` response:
 ::: warning Changing architecture element types
 Built-in architecture element types (except **Document** and **System**) are now classified as **Custom types**. This affects the format of API requests and data import rules.
 :::
+
+### Impact Analysis {#анализ-влияния}
+
+The `GET /api/v1/graph/impact` endpoint returns the impact of changes to an asset, role, BPMN model, or registry process. It accepts the following query parameters:
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| **root** | String | yes | Identifier of the root node (asset, role, model, or process) |
+| **maxDepth** | Int | no | Maximum traversal depth |
+| **includeContext** | Boolean | no | Include context nodes (default: `true`) |
+
+The endpoint requires the `READ_GRAPH_EDGE` permission. Possible error codes: `GRAPH_IMPACT_DEPTH_INVALID`, `GRAPH_IMPACT_ROOT_INVALID`.
 
 ---
 

@@ -123,3 +123,7 @@ The `OAuthUseRefreshTokens` setting does not affect this: when binding is enable
 | The setting is enabled, but sessions are still long | `implicit_flow` mode is set — binding works only with `OIDC` and `PKCE` |
 | Users are logged out shortly after login | The provider revokes the session upon renewal. Check the client's restrictions on refresh token reuse and the SSO session duration in the realm |
 | The application does not start after an update | `SESSION_EXPIRATION` is specified in milliseconds — see the section above |
+
+::: tip Error message localization
+SSO and OAuth2 error messages are now displayed in the user's interface language. The machine-readable `code` field in the server log is unchanged. For the full list of sign-in error codes and recommended actions, see [Sign-in errors](/en/configure/security/authorization.md#sign-in-errors).
+:::
