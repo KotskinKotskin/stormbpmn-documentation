@@ -138,6 +138,8 @@ helm test storm -n stormbpmn
   ```
 
   Для другого контроллера задайте аналогичные лимиты. Для Gateway API см. ниже.
+- **Видео в Призме** не буферизуется и `ticket` не попадает в журналы — см.
+  [настройку балансировщика и reverse-proxy](./production/components.md#prism-external-lb).
 - **PDB и HPA** (`podDisruptionBudget.enabled`, `autoscaling.enabled`): обновление узлов не выключит все
   поды разом.
 - **Свой Gotenberg** в `storm.integrations.gotenbergUrl`: без него не работает выгрузка в PDF, а изображения
