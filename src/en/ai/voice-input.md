@@ -1,7 +1,7 @@
 ---
 title: Voice Input (storm-media)
 order: 4
-source_hash: ef47c2439f20357e
+source_hash: 035eacfff30cf3b5
 ---
 
 [[toc]]
@@ -22,6 +22,10 @@ The same service extracts text from **AI chat file attachments** (pdf with OCR, 
 [“File Attachments and Diagram Import”](./file-attachments.md). Document processing runs on **CPU**:
 a GPU is only required for local Whisper. If voice input is not needed but attachments are — storm-media
 can be deployed on a machine without a graphics card.
+:::
+
+::: tip Video in Prism
+For large Prism recordings `storm-media` will need a persistent volume with spare space. The mode is not yet available in Enterprise; see [Video in Prism](/en/install/production/components.md#prism-large-upload) for what to prepare.
 :::
 
 ## How It Works {#как-это-работает}

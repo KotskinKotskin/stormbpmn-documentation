@@ -1,7 +1,7 @@
 ---
 title: External Services
 order: 2
-source_hash: 6c1226bffc500201
+source_hash: 25e9e73e27be3017
 ---
 
 [[toc]]
@@ -141,6 +141,100 @@ look like `s3://storm-users/user123/...`
 :::
 
 ---
+
+## Video in Prism {#prism-video}
+
+### Playback and storage {#prism-video-playback}
+
+The player receives video through Storm in pieces: `Range` requests and `206 Partial Content` responses. The original video is not deleted after processing: it stays in S3 for as long as Prism files are retained, and the player plays it. Allow for this when you size the storage and write lifecycle rules: a rule that expires objects sooner will break playback.
+
+If your own nginx or another reverse proxy sits in front of Storm, set up two things for these addresses:
+
+- **Turn off buffering** (`proxy_buffering off`), so that seeking does not make the proxy read ahead through the file.
+- **Keep the `ticket` parameter out of logs.** It is a temporary pass to the file, carried in the request URL.
+
+```nginx
+# in the http block
+log_format storm_no_query '$remote_addr - [$time_local] "$request_method $uri $server_protocol" '
+                          '$status $body_bytes_sent "$http_user_agent"';
+
+# in the server block
+location ~ ^/api/v1/prism/runs/[^/]+/files/[^/]+/(?:media-ticket|stream)$ {
+    access_log /var/log/nginx/access.log storm_no_query;
+    error_log  /var/log/nginx/error.log crit;
+
+    proxy_pass http://127.0.0.1:8080;   # your Storm upstream
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+}
+```
+
+### Direct upload of videos up to 5 GB {#prism-large-upload}
+
+::: warning Not yet available in Enterprise
+Direct browser-to-S3 (multipart) upload of recordings up to 5 GB currently works only in Stormbpmn Cloud. No setting, environment variable or flag turns it on in Enterprise. The rest of this section describes how to prepare your infrastructure for future support.
+:::
+
+There is nothing to change today: Prism uploads files through the Storm server, and the browser does not send them to S3 directly. Direct upload is designed for recordings up to 5 GB and no longer than 60 minutes.
+
+#### Browser access to S3 {#prism-s3-access}
+
+The user's browser will send the file in 32 MB parts straight to the storage, using temporary signed links.
+
+- S3 needs an HTTPS address that user workstations can reach. If `S3_ENDPOINT` is internal, put the external address in `S3_EXTERNAL_ENDPOINT`: when it is set, links are signed for it, otherwise for `S3_ENDPOINT`.
+- With `S3_VIRTUAL_HOST=false` (the default) a link looks like `https://s3.example.com/storm-imports/…`; with `true` it looks like `https://storm-imports.s3.example.com/…`. The latter needs a DNS record and a certificate for the name that includes the bucket.
+- The Storm server and `storm-media` read and write files through the same links, so they must reach the address too. `storm-media` does not currently pick up a corporate certificate authority: the S3 certificate has to come from a public one.
+- A reverse proxy in front of S3 must pass `Host` through unchanged (otherwise the signature will not match) and accept request bodies of at least 32 MB (`client_max_body_size`).
+
+::: danger Isolated networks
+If user computers cannot reach S3, do not enable direct upload unless there is a reverse proxy in front of the storage that they can reach.
+:::
+
+#### CORS on the imports bucket {#prism-s3-cors}
+
+Recordings go to the `S3_BUCKET_IMPORTS` bucket. Create it in advance and allow `PUT` from the address of your installation:
+
+```json
+{
+  "CORSRules": [
+    {
+      "AllowedOrigins": ["https://storm.example.com"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["*"],
+      "MaxAgeSeconds": 3600
+    }
+  ]
+}
+```
+
+```bash
+aws s3api put-bucket-cors --bucket storm-imports \
+  --cors-configuration file://cors.json \
+  --endpoint-url https://s3.example.com
+```
+
+- Do not add `OPTIONS` to `AllowedMethods`: S3 answers preflight requests itself and rejects that value.
+- You do not need `ETag` in `ExposeHeaders`: the Storm server asks S3 for the list of uploaded parts itself.
+- Not every S3-compatible storage configures CORS per bucket. The open-source edition of MinIO, for example, sets allowed origins for the whole server with `MINIO_API_CORS_ALLOW_ORIGIN`.
+
+It also helps to add an `AbortIncompleteMultipartUpload` lifecycle rule (after 2 days, say), so that abandoned parts do not take up space.
+
+#### CSP on the reverse proxy {#prism-csp}
+
+If your proxy adds a `Content-Security-Policy` header, add the address the browser sends parts to into `connect-src`: `https://s3.example.com`, or `https://storm-imports.s3.example.com` for virtual-host style. Leave `media-src` and `form-action` as they are: the player gets video through Storm.
+
+#### Disk space for storm-media {#prism-storm-media-disk}
+
+`storm-media` downloads the whole source file into the temporary directory `TMP_DIR` (`/tmp/storm-media` by default) and produces the audio and screenshots there.
+
+- Mount a persistent volume on `TMP_DIR`: the queue of recording jobs is kept there too.
+- Free space must be at least the file size plus 512 MB, or the job will not start. For recordings up to 5 GB plan for 10 GB or more, and more still if the volume also serves other attachment processing.
+- Downloading the file from S3 is limited to 300 seconds by default (`FETCH_TIMEOUT_SEC`), so 5 GB needs about 17 MB/s. Raise the value on a slower network. Audio and video processing is limited by `FFMPEG_TIMEOUT_SEC` (1200 seconds).
+
+For deploying the service itself, see [Voice input (storm-media)](/en/ai/voice-input.md).
 
 ---
 
