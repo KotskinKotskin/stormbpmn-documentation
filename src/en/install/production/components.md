@@ -1,7 +1,7 @@
 ---
 title: External Services
 order: 2
-source_hash: 08aa39d6838c20e9
+source_hash: 25830d0ffb4683db
 ---
 
 [[toc]]
@@ -158,7 +158,7 @@ These rules apply to every hop between the browser and the container: nginx, HAP
 - `POST /api/v1/prism/runs/{runId}/files/{fileId}/media-ticket` — issues the temporary `ticket` pass to that stream.
 
 ::: warning nginx built into the image
-Turning off buffering and masking `ticket` in the nginx inside the Stormbpmn image is being added as a separate change (`OPS-318`). Until your image version includes it, `ticket` ends up in the container log (stdout). Your external proxy needs the same rules either way: the image settings do not affect it.
+Turning off buffering and masking `ticket` in the nginx inside the Stormbpmn image will arrive in an upcoming image update. Until your image version includes it, `ticket` ends up in the container log (stdout). Your external proxy needs the same rules either way: the image settings do not affect it.
 :::
 
 #### Do not buffer the stream {#prism-lb-buffering}
@@ -175,11 +175,11 @@ Storm does not send `X-Accel-Buffering: no` for this stream, so buffering has to
 
 `ticket` is a temporary pass to the file: it is valid for 30 minutes and can be used more than once. Anyone who reads it in a log can open the recording while the pass is valid. Mask it in access logs (and in error, WAF and APM logs) the same way as `access_token` and `refresh_token`: the simplest option is not to log the query string at all.
 
-Storm returns `…/media-ticket` and `…/stream` responses with `Cache-Control: private, no-store`. Do not override this header, and do not cache these addresses on a proxy or CDN.
+Storm returns `…/media-ticket` and `…/stream` responses with `Cache-Control: no-store`. Do not override this header, and do not cache these addresses on a proxy or CDN.
 
 #### Timeouts and request size {#prism-lb-limits}
 
-- Recordings are uploaded through the Storm server, so the proxy's request body limit should be no lower than that of the built-in nginx, `100M`.
+- Recordings are uploaded through the Storm server, and a Prism recording can be up to 50 MB. The `50M` / `50m` values in the basic nginx and Ingress examples are not enough: with the multipart form overhead the request is larger, and the proxy responds with `413`. Raise `client_max_body_size` (in ingress-nginx, `proxy-body-size` on the main Ingress) to at least `60M`, preferably `100M` as in the built-in nginx.
 - Avoid short timeouts for playback. Limits on the **total** duration of a request are the most harmful: they cut off a long stream even while data is flowing.
 
 #### nginx {#prism-lb-nginx}
@@ -212,7 +212,7 @@ location ~ ^/api/v1/prism/runs/[^/]+/files/[^/]+/(?:media-ticket|stream)$ {
 
 #### Kubernetes: NGINX Ingress (ingress-nginx) {#prism-lb-ingress}
 
-Buffering is off by default in ingress-nginx, but it may have been turned on in the global ConfigMap. Annotations apply to the whole Ingress object, so it is convenient to create a separate one for the Prism addresses:
+Buffering is off by default in ingress-nginx, but it may have been turned on in the global ConfigMap. Annotations apply to the whole Ingress object, so it is convenient to create a separate one for the Prism addresses. Note that `use-regex: "true"` changes how all paths of this host are matched, including those of the main Ingress, and restrictions set on the main Ingress (by IP, for example) do not carry over to the separate one, so repeat them.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
