@@ -1,7 +1,7 @@
 ---
 title: External Services
 order: 2
-source_hash: 25e9e73e27be3017
+source_hash: 9c8f81511fcaca36
 ---
 
 [[toc]]
@@ -153,6 +153,10 @@ If your own nginx or another reverse proxy sits in front of Storm, set up two th
 - **Turn off buffering** (`proxy_buffering off`), so that seeking does not make the proxy read ahead through the file.
 - **Keep the `ticket` parameter out of logs.** It is a temporary pass to the file, carried in the request URL.
 
+::: warning nginx built into the image
+The nginx inside the Stormbpmn image has no separate `location` for these addresses yet: the common `/api/` block handles them, and `ticket` ends up in the container log (stdout). Until the image is updated, the rules below apply only to your external reverse proxy.
+:::
+
 ```nginx
 # in the http block
 log_format storm_no_query '$remote_addr - [$time_local] "$request_method $uri $server_protocol" '
@@ -186,7 +190,7 @@ The user's browser will send the file in 32 MB parts straight to the storage, us
 
 - S3 needs an HTTPS address that user workstations can reach. If `S3_ENDPOINT` is internal, put the external address in `S3_EXTERNAL_ENDPOINT`: when it is set, links are signed for it, otherwise for `S3_ENDPOINT`.
 - With `S3_VIRTUAL_HOST=false` (the default) a link looks like `https://s3.example.com/storm-imports/…`; with `true` it looks like `https://storm-imports.s3.example.com/…`. The latter needs a DNS record and a certificate for the name that includes the bucket.
-- The Storm server and `storm-media` read and write files through the same links, so they must reach the address too. `storm-media` does not currently pick up a corporate certificate authority: the S3 certificate has to come from a public one.
+- `storm-media` works with files through the same kind of links, so it must reach the external address too. The Storm server does not need it: the server talks to the storage via `S3_ENDPOINT`. When exchanging data with S3, `storm-media` currently picks up neither a corporate certificate authority nor the `HTTP_PROXY` / `HTTPS_PROXY` variables: it needs direct access without a proxy, and the S3 certificate has to come from a public authority.
 - A reverse proxy in front of S3 must pass `Host` through unchanged (otherwise the signature will not match) and accept request bodies of at least 32 MB (`client_max_body_size`).
 
 ::: danger Isolated networks
@@ -233,6 +237,7 @@ If your proxy adds a `Content-Security-Policy` header, add the address the brows
 - Mount a persistent volume on `TMP_DIR`: the queue of recording jobs is kept there too.
 - Free space must be at least the file size plus 512 MB, or the job will not start. For recordings up to 5 GB plan for 10 GB or more, and more still if the volume also serves other attachment processing.
 - Downloading the file from S3 is limited to 300 seconds by default (`FETCH_TIMEOUT_SEC`), so 5 GB needs about 17 MB/s. Raise the value on a slower network. Audio and video processing is limited by `FFMPEG_TIMEOUT_SEC` (1200 seconds).
+- Processing a recording as a whole has upper limits too: the Storm server waits 20 minutes for the result (`PRISM_MEDIA_TIMEOUT`), and `storm-media` stops the job after 30 minutes (`JOB_TIMEOUT_SEC`). The download counts towards them, so raising `FETCH_TIMEOUT_SEC` alone may not be enough.
 
 For deploying the service itself, see [Voice input (storm-media)](/en/ai/voice-input.md).
 
