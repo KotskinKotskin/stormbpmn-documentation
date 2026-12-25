@@ -1,7 +1,7 @@
 ---
 title: External Services
 order: 2
-source_hash: 9c8f81511fcaca36
+source_hash: 08aa39d6838c20e9
 ---
 
 [[toc]]
@@ -148,14 +148,41 @@ look like `s3://storm-users/user123/...`
 
 The player receives video through Storm in pieces: `Range` requests and `206 Partial Content` responses. The original video is not deleted after processing: it stays in S3 for as long as Prism files are retained, and the player plays it. Allow for this when you size the storage and write lifecycle rules: a rule that expires objects sooner will break playback.
 
-If your own nginx or another reverse proxy sits in front of Storm, set up two things for these addresses:
+If your own load balancer or reverse proxy sits in front of the container, configure it as described below.
 
-- **Turn off buffering** (`proxy_buffering off`), so that seeking does not make the proxy read ahead through the file.
-- **Keep the `ticket` parameter out of logs.** It is a temporary pass to the file, carried in the request URL.
+### If an external load balancer or reverse proxy sits in front of Stormbpmn {#prism-external-lb}
+
+These rules apply to every hop between the browser and the container: nginx, HAProxy, NGINX Ingress, Traefik, Envoy, a corporate WAF. If there are several, configure each one. The addresses in question are:
+
+- `GET /api/v1/prism/runs/{runId}/files/{fileId}/stream?ticket=…` — the video or audio stream itself;
+- `POST /api/v1/prism/runs/{runId}/files/{fileId}/media-ticket` — issues the temporary `ticket` pass to that stream.
 
 ::: warning nginx built into the image
-The nginx inside the Stormbpmn image has no separate `location` for these addresses yet: the common `/api/` block handles them, and `ticket` ends up in the container log (stdout). Until the image is updated, the rules below apply only to your external reverse proxy.
+Turning off buffering and masking `ticket` in the nginx inside the Stormbpmn image is being added as a separate change (`OPS-318`). Until your image version includes it, `ticket` ends up in the container log (stdout). Your external proxy needs the same rules either way: the image settings do not affect it.
 :::
+
+#### Do not buffer the stream {#prism-lb-buffering}
+
+A buffering proxy tries to pull the response from Storm faster than the browser reads it and stores the video in memory or in a temporary file. Seeking becomes slow, the proxy disk fills up, and long requests time out. For `…/stream`:
+
+- pass the response on as it arrives, with no buffer and no cache;
+- do not enable gzip, brotli or any other compression;
+- pass the `Range`, `If-Range`, `Accept-Ranges`, `Content-Range` and `Content-Length` headers and the `206` and `416` status codes through unchanged. Seeking does not work without them.
+
+Storm does not send `X-Accel-Buffering: no` for this stream, so buffering has to be turned off in the proxy settings.
+
+#### Hide `ticket` and do not cache passes {#prism-lb-ticket}
+
+`ticket` is a temporary pass to the file: it is valid for 30 minutes and can be used more than once. Anyone who reads it in a log can open the recording while the pass is valid. Mask it in access logs (and in error, WAF and APM logs) the same way as `access_token` and `refresh_token`: the simplest option is not to log the query string at all.
+
+Storm returns `…/media-ticket` and `…/stream` responses with `Cache-Control: private, no-store`. Do not override this header, and do not cache these addresses on a proxy or CDN.
+
+#### Timeouts and request size {#prism-lb-limits}
+
+- Recordings are uploaded through the Storm server, so the proxy's request body limit should be no lower than that of the built-in nginx, `100M`.
+- Avoid short timeouts for playback. Limits on the **total** duration of a request are the most harmful: they cut off a long stream even while data is flowing.
+
+#### nginx {#prism-lb-nginx}
 
 ```nginx
 # in the http block
@@ -163,6 +190,8 @@ log_format storm_no_query '$remote_addr - [$time_local] "$request_method $uri $s
                           '$status $body_bytes_sent "$http_user_agent"';
 
 # in the server block
+client_max_body_size 100M;
+
 location ~ ^/api/v1/prism/runs/[^/]+/files/[^/]+/(?:media-ticket|stream)$ {
     access_log /var/log/nginx/access.log storm_no_query;
     error_log  /var/log/nginx/error.log crit;
@@ -172,9 +201,59 @@ location ~ ^/api/v1/prism/runs/[^/]+/files/[^/]+/(?:media-ticket|stream)$ {
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+
     proxy_buffering off;
+    proxy_cache off;
+    gzip off;
+    proxy_read_timeout 300s;   # pause between chunks from Storm, not the viewing time
+    send_timeout 300s;         # pause between chunks towards the browser
 }
 ```
+
+#### Kubernetes: NGINX Ingress (ingress-nginx) {#prism-lb-ingress}
+
+Buffering is off by default in ingress-nginx, but it may have been turned on in the global ConfigMap. Annotations apply to the whole Ingress object, so it is convenient to create a separate one for the Prism addresses:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: stormbpmn-prism-media
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/enable-access-log: "false"   # keeps ticket out of the log
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [storm.example.com]
+      secretName: storm-tls
+  rules:
+    - host: storm.example.com
+      http:
+        paths:
+          - path: /api/v1/prism/runs/[^/]+/files/[^/]+/(media-ticket|stream)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: stormbpmn   # your installation's service
+                port:
+                  number: 80
+```
+
+If you need an access log for these addresses, keep it enabled and remove the query string from `log-format-upstream` in the controller ConfigMap instead: the standard `$request` variable includes `ticket`. The controller's error log can also contain the full address, so restrict access to it.
+
+#### HAProxy, Traefik, Envoy, WAF {#prism-lb-other}
+
+Option names depend on the version, so check the documentation for yours.
+
+- **HAProxy.** Do not apply `compression` to `video/*` and `audio/*`, and do not enable `cache` for these paths. `timeout client` and `timeout server` limit pauses with no data transfer; set them to `300s`, for example. The standard `option httplog` writes the whole request line: define your own `log-format` with the path without the query string (`%HPO` instead of `%r`).
+- **Traefik.** Do not attach the `buffering` or `compress` middleware to this route. Disable the access log for the router (`observability.accessLogs: false`) or drop the path field from the JSON log (`accesslog.fields.names.RequestPath=drop`). The entry point's `respondingTimeouts.readTimeout` limits reading the whole request, so raise it if uploads go over a slow link.
+- **Envoy.** Set `timeout: 0s` on this route: by default 15 seconds are allowed for the whole response. Do not apply the `buffer` or `compressor` filters. In the access log format, replace the path with a variant without the query string.
+- **Corporate WAF.** For `…/stream`, turn off full buffering and response body inspection, compression and caching; allow `Range` requests; mask `ticket` in event logs.
+
+To check: open a recording in Prism and seek to the middle. In the browser developer tools, the `…/stream` request should get a `206` response with `Content-Range` and without `Content-Encoding`, and the proxy logs should not contain the `ticket` value.
 
 ### Direct upload of videos up to 5 GB {#prism-large-upload}
 

@@ -9,7 +9,7 @@ dir:
 index: true
 redirectFrom:
   - /en/install/FULL_INSTALL.html
-source_hash: 919c7ef93a703cc3
+source_hash: 8f3f75418b959b24
 ---
 
 [[toc]]
@@ -152,7 +152,7 @@ A detailed guide to configuring SSL in Nginx: [Securing HTTP Traffic to Upstream
 
 ---
 
-Video in Prism needs extra proxy settings: see [Video in Prism](./components.md#prism-video-playback).
+Video in Prism needs extra proxy settings: see [If an external load balancer or reverse proxy sits in front of Stormbpmn](./components.md#prism-external-lb).
 
 ## Sections {#разделы}
 

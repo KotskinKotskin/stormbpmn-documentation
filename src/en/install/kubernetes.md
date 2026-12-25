@@ -1,7 +1,7 @@
 ---
 title: Installation in Kubernetes (Helm)
 order: 3
-source_hash: 6e23996c96dc82ed
+source_hash: a0bef8119a69ec60
 ---
 
 [[toc]]
@@ -134,6 +134,8 @@ For multiple replicas, use `examples/on-prem-ru.yaml` as a base and verify the f
   ```
 
   For a different controller, set similar limits. For Gateway API, see below.
+- **Prism video** is not buffered and `ticket` stays out of logs — see
+  [load balancer and reverse proxy settings](./production/components.md#prism-external-lb).
 - **PDB and HPA** (`podDisruptionBudget.enabled`, `autoscaling.enabled`): node updates will not terminate all pods at once.
 - **Custom Gotenberg** in `storm.integrations.gotenbergUrl`; without it, PDF export does not work and diagram images are rendered in a simplified form.
 - **`storm.security.allowedOrigins`** — the application domain, not `*`.
