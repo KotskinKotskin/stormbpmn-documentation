@@ -1,7 +1,7 @@
 ---
 title: "Reading diagrams and catalogs"
 order: 4
-source_hash: e513eea878343d3b
+source_hash: f31a5916bfe0211e
 ---
 
 [[toc]]
@@ -10,17 +10,19 @@ source_hash: e513eea878343d3b
 
 These methods only read data. They return the structure of a diagram as JSON: pools, lanes, elements, roles, architecture elements and links between diagrams. You do not need to parse BPMN XML on your side. Use them to export data into search, a knowledge base, RAG or an LLM.
 
-Every request passes the team key in the `X-Api-Key` header. See the [REST API overview](./README.md) for getting a key, rate limits and the common error format. The [`get-diagram-by-id`](./diagrams.md) method works as before.
+Every request passes the team key in the `X-Api-Key` header. See the [REST API overview](./README.md) for issuing multi-keys, scopes, `X-Request-Id`, rate limits, and the common error format. The [`get-diagram-by-id`](./diagrams.md) method works as before.
 
-| Method | Returns |
-| ------ | ------- |
-| `GET /public-api/v1/diagrams` | A list of diagrams with filters and pagination |
-| `GET /public-api/v1/diagrams/{diagramId}` | The full structure of one diagram |
-| `GET /public-api/v1/roles` | A list of roles |
-| `GET /public-api/v1/roles/{roleId}` | One role |
-| `GET /public-api/v1/assets` | A list of architecture elements |
-| `GET /public-api/v1/assets/{assetId}` | One architecture element |
-| `GET /public-api/v1/asset-types` | Custom architecture element types |
+| Method | Scope | Returns |
+| ------ | ----- | ------- |
+| `GET /public-api/v1/diagrams` | `diagrams.read` | A list of diagrams with filters and pagination |
+| `GET /public-api/v1/diagrams/{diagramId}` | `diagrams.read` | The full structure of one diagram (with `?includeXml=true`) |
+| `GET /public-api/v1/roles` | `catalog.read` | A list of roles |
+| `GET /public-api/v1/roles/{roleId}` | `catalog.read` | One role |
+| `GET /public-api/v1/assets` | `catalog.read` | A list of architecture elements |
+| `GET /public-api/v1/assets/{assetId}` | `catalog.read` | One architecture element |
+| `GET /public-api/v1/asset-types` | `catalog.read` | Custom architecture element types |
+
+To also export process cards and knowledge base articles into corporate RAG pipelines, see [Process registry](./processes.md) (`processes.read`) and [Knowledge base (Wiki)](./wiki.md) (`wiki.read`). To soft-delete a team diagram to trash, use [`DELETE /public-api/v1/diagrams/{id}`](./diagrams.md#удаление-диаграммы-в-корзину) (`diagrams.delete`).
 
 ---
 
@@ -135,8 +137,13 @@ curl -s -H "X-Api-Key: $STORM_API_KEY" \
 | **includeXml** | `boolean` | `true` adds the source BPMN XML in the `xml` field. Defaults to `false`; non-BPMN models have no `xml` field |
 
 ```bash
+# JSON structure only (recommended for RAG and analytics)
 curl -s -H "X-Api-Key: $STORM_API_KEY" \
   "https://stormbpmn.com/public-api/v1/diagrams/6b547a8f-a78f-4375-b39e-59c4afd9388e"
+
+# JSON structure together with raw BPMN XML in the xml field
+curl -s -H "X-Api-Key: $STORM_API_KEY" \
+  "https://stormbpmn.com/public-api/v1/diagrams/6b547a8f-a78f-4375-b39e-59c4afd9388e?includeXml=true"
 ```
 
 ```json
@@ -452,7 +459,9 @@ Branch on the HTTP status and `code`. The `message` and `details` texts are mean
 | `400` | `LICENSE_INVALID` | The Enterprise license is not valid |
 | `400` | none | A parameter value has the wrong type, for example an unknown `status` or a malformed UUID. The body format may differ |
 | `401` | `API_KEY_MISSING` | The `X-Api-Key` header is missing |
-| `401` | `API_KEY_INVALID` | The key is wrong or has been replaced by a new one |
+| `401` | `API_KEY_INVALID` | The key is invalid, expired, revoked, or rotated |
+| `401` | `PUBLIC_API_MCP_KEY` | A personal MCP key (`sk_storm_...`) was passed instead of a REST API key |
+| `403` | `PUBLIC_API_INSUFFICIENT_SCOPE` | The key lacks the required scope (`diagrams.read` or `catalog.read`); see `meta.requiredScope` |
 | `403` | `PLAN_LIMIT` | In the cloud: the plan has no API access |
 | `404` | `DIAGRAM_UNAVAILABLE_ID` | The diagram is not found or unavailable to the key |
 | `404` | `ASSIGNEE_UNAVAILABLE_ID` | The role is not found or unavailable to the key |
@@ -559,6 +568,10 @@ with open("chunks.jsonl", "w", encoding="utf-8") as out:
                 write(element_chunk(diagram, element))
 ```
 
-Run it with `STORM_URL=https://<your Stormbpmn address> STORM_API_KEY=your_key python export.py`.
+Run it with `STORM_URL=https://<your Storm address> STORM_API_KEY=your_key python export.py`.
 
 On repeated exports, compare `versionNumber` and `updatedOn` from the list with the stored values to skip unchanged diagrams. Changes to roles and architecture elements are not reflected in these fields, so run a full export from time to time.
+
+::: tip Full corporate RAG indexing
+To include process cards and text regulations in your index, add exports from the [Process registry](./processes.md) (`GET /public-api/v1/processes`, `processes.read` scope) and [Knowledge base (Wiki)](./wiki.md) (`GET /public-api/v1/wiki/pages`, `wiki.read` scope).
+:::
