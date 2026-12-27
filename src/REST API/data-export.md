@@ -9,17 +9,19 @@ order: 4
 
 Методы только читают данные. Они отдают структуру диаграммы в JSON: пулы, дорожки, элементы, роли, элементы архитектуры (ЭА) и связи между диаграммами. Разбирать BPMN XML на своей стороне не нужно. Подходит для выгрузки в поиск, базу знаний, RAG и LLM.
 
-Все запросы передают ключ команды в заголовке `X-Api-Key`. Получение ключа, лимиты и общий формат ошибок описаны в [обзоре REST API](./README.md). Метод [`get-diagram-by-id`](./diagrams.md) работает как прежде.
+Все запросы передают ключ команды в заголовке `X-Api-Key`. Выпуск мультиключей, скоупы, `X-Request-Id`, лимиты и общий формат ошибок описаны в [обзоре REST API](./README.md). Метод [`get-diagram-by-id`](./diagrams.md) работает как прежде.
 
-| Метод | Что возвращает |
-| ----- | -------------- |
-| `GET /public-api/v1/diagrams` | Список диаграмм с фильтрами и пагинацией |
-| `GET /public-api/v1/diagrams/{diagramId}` | Полную структуру одной диаграммы |
-| `GET /public-api/v1/roles` | Список ролей |
-| `GET /public-api/v1/roles/{roleId}` | Одну роль |
-| `GET /public-api/v1/assets` | Список элементов архитектуры |
-| `GET /public-api/v1/assets/{assetId}` | Один элемент архитектуры |
-| `GET /public-api/v1/asset-types` | Пользовательские типы ЭА |
+| Метод | Скоуп | Что возвращает |
+| ----- | ----- | -------------- |
+| `GET /public-api/v1/diagrams` | `diagrams.read` | Список диаграмм с фильтрами и пагинацией |
+| `GET /public-api/v1/diagrams/{diagramId}` | `diagrams.read` | Полную структуру одной диаграммы (с опцией `?includeXml=true`) |
+| `GET /public-api/v1/roles` | `catalog.read` | Список ролей |
+| `GET /public-api/v1/roles/{roleId}` | `catalog.read` | Одну роль |
+| `GET /public-api/v1/assets` | `catalog.read` | Список элементов архитектуры |
+| `GET /public-api/v1/assets/{assetId}` | `catalog.read` | Один элемент архитектуры |
+| `GET /public-api/v1/asset-types` | `catalog.read` | Пользовательские типы ЭА |
+
+Для выгрузки карточек процессов и статей базы знаний в корпоративный RAG также используйте разделы [Реестр процессов](./processes.md) (`processes.read`) и [База знаний (Вики)](./wiki.md) (`wiki.read`). Для мягкого удаления диаграммы команды в корзину — [`DELETE /public-api/v1/diagrams/{id}`](./diagrams.md#удаление-диаграммы-в-корзину) (`diagrams.delete`).
 
 ---
 
@@ -134,8 +136,13 @@ curl -s -H "X-Api-Key: $STORM_API_KEY" \
 | **includeXml** | `boolean` | `true` — добавить исходный BPMN XML в поле `xml`. По умолчанию `false`; для не-BPMN моделей поля `xml` нет |
 
 ```bash
+# Только JSON-структура (рекомендуется для RAG и аналитики)
 curl -s -H "X-Api-Key: $STORM_API_KEY" \
   "https://stormbpmn.com/public-api/v1/diagrams/6b547a8f-a78f-4375-b39e-59c4afd9388e"
+
+# JSON-структура вместе с исходным BPMN XML в поле xml
+curl -s -H "X-Api-Key: $STORM_API_KEY" \
+  "https://stormbpmn.com/public-api/v1/diagrams/6b547a8f-a78f-4375-b39e-59c4afd9388e?includeXml=true"
 ```
 
 ```json
@@ -451,7 +458,9 @@ curl -s -H "X-Api-Key: $STORM_API_KEY" \
 | `400` | `LICENSE_INVALID` | Лицензия Enterprise недействительна |
 | `400` | нет | Значение параметра не того типа: например, неизвестный `status` или неверный UUID. Формат тела может отличаться |
 | `401` | `API_KEY_MISSING` | Нет заголовка `X-Api-Key` |
-| `401` | `API_KEY_INVALID` | Ключ неверный или заменён новым |
+| `401` | `API_KEY_INVALID` | Ключ неверный, просрочен, отозван или заменён новым |
+| `401` | `PUBLIC_API_MCP_KEY` | Передан персональный MCP-ключ (`sk_storm_...`) вместо ключа REST API |
+| `403` | `PUBLIC_API_INSUFFICIENT_SCOPE` | У ключа нет требуемого скоупа (`diagrams.read` или `catalog.read`); нужный скоуп указан в `meta.requiredScope` |
 | `403` | `PLAN_LIMIT` | В облаке: тариф без доступа к API |
 | `404` | `DIAGRAM_UNAVAILABLE_ID` | Диаграмма не найдена или недоступна ключу |
 | `404` | `ASSIGNEE_UNAVAILABLE_ID` | Роль не найдена или недоступна ключу |
@@ -558,6 +567,10 @@ with open("chunks.jsonl", "w", encoding="utf-8") as out:
                 write(element_chunk(diagram, element))
 ```
 
-Запуск: `STORM_URL=https://<адрес вашего Stormbpmn> STORM_API_KEY=ваш_ключ python export.py`.
+Запуск: `STORM_URL=https://<адрес вашего Storm> STORM_API_KEY=ваш_ключ python export.py`.
 
 При повторных выгрузках сравнивайте `versionNumber` и `updatedOn` из списка с сохранёнными, чтобы не запрашивать неизменившиеся диаграммы. Изменения ролей и ЭА эти поля не отражают, поэтому время от времени делайте полную выгрузку.
+
+::: tip Полная индексация для корпоративного RAG
+Чтобы добавить в индекс также карточки процессов и текстовые регламенты, подключите выгрузку из [Реестра процессов](./processes.md) (`GET /public-api/v1/processes`, скоуп `processes.read`) и [Базы знаний (Вики)](./wiki.md) (`GET /public-api/v1/wiki/pages`, скоуп `wiki.read`).
+:::
