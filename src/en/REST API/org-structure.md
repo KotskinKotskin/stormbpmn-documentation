@@ -303,7 +303,7 @@ The element type (`type`) cannot be changed after creation. To change the type, 
 
 **Deletion by external ID:**
 
-**Path:**Path:** `DELETE /public-api/v1/org-items/by-external-id/{externalId}`
+**Path:** `DELETE /public-api/v1/org-items/by-external-id/{externalId}`
 
 **Response structure:**
 
