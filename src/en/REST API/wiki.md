@@ -1,7 +1,7 @@
 ---
 title: "Knowledge base (Wiki)"
 order: 6
-source_hash: 22fa9a246ee3fb39
+source_hash: a4f3fd7ea60bad2f
 ---
 
 [[toc]]
@@ -24,7 +24,7 @@ The `wiki.read` scope is not granted to the Legacy team key (`LEGACY`). Calling 
 For data isolation and security, the API exposes **strictly published ordinary team articles**:
 
 -   only `ARTICLE` pages with no system kind (`systemKind = null`);
--   only published pages (`revision > 0`);
+-   only pages that have been published at least once (`currentVersionNumber > 0`);
 -   strictly within the API key's team.
 
 Unpublished drafts, templates, system root pages (`SYSTEM_ROOT`), and subject pages attached to individual diagrams or objects (`SUBJECT`) are **excluded** from `GET /public-api/v1/wiki/pages` and return `404 PUBLIC_API_RESOURCE_UNAVAILABLE` when requested by ID.
@@ -79,7 +79,7 @@ curl -s \
 | ----- | ---- | ----------- |
 | **id** | `UUID` | Article identifier |
 | **title** | `string` | Article title |
-| **revision** | `number` | Current published revision number (`currentVersionNumber`) |
+| **revision** | `number` | Content revision counter (`contentRevision`): increments on content edits, including inline edits without publishing a new version (publication status is checked separately via `currentVersionNumber > 0`) |
 | **updatedOn** | `datetime` | Last update timestamp |
 
 For incremental RAG indexing, compare `revision` and `updatedOn` against your stored state and fetch full block content only for changed articles.

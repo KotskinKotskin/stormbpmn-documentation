@@ -6,7 +6,7 @@ dir:
   collapsible: true
 index: true
 order: 7
-source_hash: 35b150e7d940a3e1
+source_hash: 2dce0186597631cd
 ---
 
 [[toc]]
@@ -32,11 +32,15 @@ Every Storm server exposes an interactive playground and the OpenAPI 3.1.0 speci
 
 | Endpoint | Purpose |
 | -------- | ------- |
-| `GET /public-api/docs` | Canonical link to the interactive documentation and playground (302 redirect to the built-in Scalar UI inside Storm) |
+| `GET /public-api/docs` | Canonical link to the interactive documentation and playground (`302` redirect to `/app/api-docs`, the built-in Scalar UI inside Storm; also accessible under **Team Settings → REST API → Documentation**) |
 | `GET /public-api/openapi.json` | OpenAPI 3.1.0 specification in JSON format (`Cache-Control: no-cache`) |
 | `GET /public-api/openapi.yaml` | OpenAPI 3.1.0 specification in YAML format (`Cache-Control: no-cache`) |
 
 All three endpoints are public: they require neither a JWT session nor an `X-Api-Key` header, do not count toward rate limits, and work **100% offline** in Enterprise without internet access. Import `/public-api/openapi.json` or `/public-api/openapi.yaml` directly into Postman, Insomnia, or SDK generators, and open `/public-api/docs` to test requests interactively.
+
+::: info Static OpenAPI specification coverage
+The initial static OpenAPI specification (`/public-api/openapi.json` and `/public-api/openapi.yaml`) covers the **44 Wave 1 operations** (43 scoped routes plus `GET /public-api/v1/whoami`). The 9 new Wave 2 routes are being added to the static specification in a follow-up update.
+:::
 
 ---
 
@@ -46,7 +50,7 @@ All three endpoints are public: they require neither a JWT session nor an `X-Api
 
 A REST API key belongs to a team rather than an individual user. Only a **team administrator** can issue, rotate, or revoke keys (non-administrators receive `403 PUBLIC_API_ADMIN_ONLY`).
 
-1. Open **Team settings** → **REST API keys**.
+1. Open **Team Settings** → **REST API** → **Keys** tab (the adjacent **Documentation** tab opens the built-in Scalar playground at `/app/api-docs`).
 2. Start creating a key and configure its settings:
    - **Name** — 1 to 255 characters (after trimming).
    - **Responsible member** — an active team member.
@@ -74,9 +78,9 @@ Personal MCP keys are created in **Profile** → **MCP keys** and start with `sk
 
 If your team previously used the single API key from General settings, it continues to work in compatibility mode (`kind: "LEGACY"`, `keyPrefix: "legacy"`, `expiresAt: null`):
 
--   **Frozen scope snapshot:** the Legacy key keeps the **9 Wave 1 scopes** (43 routes) and **does not automatically inherit** new Wave 2 scopes (`processes.read`, `metrics.read`, `wiki.read`, `diagrams.delete`). Calling Wave 2 endpoints with a Legacy key returns `403 PUBLIC_API_INSUFFICIENT_SCOPE`.
+-   **Frozen scope snapshot:** the Legacy key keeps the **9 Wave 1 scopes** (43 routes) and **does not automatically inherit** the 4 new Wave 2 scopes (`processes.read`, `metrics.read`, `wiki.read`, `diagrams.delete`). Because `metrics.write` is already included in the Legacy snapshot, the new KPI fact write routes (`PATCH /public-api/v1/processes/{id}/metrics/{fieldId}` and `POST /public-api/v1/metrics/batch`) are also available to a Legacy key; `403 PUBLIC_API_INSUFFICIENT_SCOPE` is returned specifically on routes requiring the 4 new scopes (`processes.read`, `metrics.read`, `wiki.read`, `diagrams.delete`).
 -   **Personal (solo) models:** accessible only with the Legacy key. New `TEAM_API` keys operate strictly on team resources.
--   **Migrating to multi-keys:** in **Team settings → REST API keys**, replace the Legacy key with scoped keys and revoke the old key. Once revoked, the Legacy key hash is added to the revocation list and cannot be restored.
+-   **Migrating to multi-keys:** in **Team Settings → REST API → Keys**, replace the Legacy key with scoped keys and revoke the old key. Once revoked, the Legacy key hash is added to the revocation list and cannot be restored.
 
 ### Passing the key and checking with `whoami` {#передача-ключа-и-проверка-через-whoami}
 
